@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rhône · Ternay · Débit en direct</title>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;400;700&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --eau-light: #4db8e0; --eau-pale: #a8dff0;
+      --bg: #08141d; --card: rgba(13,79,110,0.22);
+      --border: rgba(77,184,224,0.18); --mousse: #4a9c5d;
+    }
+    html,body { height:100%; font-family:'DM Mono',monospace; background:var(--bg); color:#f0e8d8; overflow-x:hidden; }
+    body::before {
+      content:''; position:fixed; inset:0; z-index:0;
+      background:
+        radial-gradient(ellipse 110% 55% at 15% 85%, rgba(13,79,110,.55) 0%, transparent 55%),
+        radial-gradient(ellipse 70% 70% at 85% 15%, rgba(26,127,168,.25) 0%, transparent 50%);
+    }
+    .waves { position:fixed; bottom:0; left:0; right:0; height:150px; z-index:0; overflow:hidden; opacity:.28; }
+    .wave  { position:absolute; bottom:0; width:200%; height:100%; }
+    .wave-1 { animation:wv1 9s linear infinite; }
+    .wave-2 { animation:wv2 13s linear infinite; opacity:.6; }
+    .wave-3 { animation:wv3 17s linear infinite; opacity:.35; }
+    @keyframes wv1 { from{transform:translateX(0)}   to{transform:translateX(-50%)} }
+    @keyframes wv2 { from{transform:translateX(-15%)} to{transform:translateX(-65%)} }
+    @keyframes wv3 { from{transform:translateX(-35%)} to{transform:translateX(-85%)} }
+
+    .app { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2.5rem 1.2rem 7rem; gap:1.4rem; }
+
+    header { text-align:center; animation:fadeDown .7s ease both; }
+    .river-label { font-family:'Unbounded',sans-serif; font-weight:200; font-size:clamp(.58rem,1.8vw,.76rem); letter-spacing:.35em; text-transform:uppercase; color:var(--eau-light); opacity:.8; margin-bottom:.5rem; }
+    h1 { font-family:'Unbounded',sans-serif; font-weight:700; font-size:clamp(2.8rem,9vw,5.5rem); letter-spacing:-.03em; line-height:1; background:linear-gradient(135deg,#fff 0%,var(--eau-light) 45%,var(--eau-pale) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .subtitle { font-size:.62rem; letter-spacing:.18em; color:rgba(168,223,240,.38); margin-top:.4rem; }
+
+    .card-main { background:var(--card); border:1px solid var(--border); border-radius:22px; padding:2.4rem 2.8rem; text-align:center; backdrop-filter:blur(24px); width:min(460px,100%); animation:fadeUp .8s ease both .1s; position:relative; overflow:hidden; }
+    .card-main::before { content:''; position:absolute; top:-1px; left:15%; right:15%; height:1px; background:linear-gradient(90deg,transparent,var(--eau-light),transparent); }
+
+    .debit-label { font-size:.63rem; letter-spacing:.25em; text-transform:uppercase; color:var(--eau-pale); opacity:.65; margin-bottom:.4rem; }
+    .debit-value { font-family:'Unbounded',sans-serif; font-weight:400; font-size:clamp(3.8rem,16vw,8rem); line-height:1; color:#fff; letter-spacing:-.03em; transition:opacity .4s,transform .4s; }
+    .debit-value.updating { opacity:.3; transform:scale(.95); }
+    .debit-unit { font-size:.9rem; color:var(--eau-light); margin-top:.2rem; letter-spacing:.1em; }
+
+    .sep { width:34px; height:1px; background:var(--border); margin:1.3rem auto; }
+    .meta-row { display:flex; justify-content:center; gap:2.5rem; }
+    .meta-item .val { font-size:1.3rem; font-family:'Unbounded',sans-serif; font-weight:200; color:var(--eau-pale); }
+    .meta-item .lbl { font-size:.56rem; letter-spacing:.2em; text-transform:uppercase; color:rgba(168,223,240,.42); margin-top:.25rem; }
+
+    .status { display:flex; align-items:center; justify-content:center; gap:.5rem; margin-top:1.3rem; font-size:.6rem; letter-spacing:.13em; color:rgba(168,223,240,.42); }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--mousse); animation:pulse 2.2s ease-in-out infinite; flex-shrink:0; }
+    .dot.err { background:#c0392b; animation:none; }
+    .dot.spin { background:var(--eau-light); animation:pulse .7s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.28;transform:scale(.6)} }
+
+    .card-graph { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:1.3rem 1.5rem; width:min(700px,100%); backdrop-filter:blur(20px); animation:fadeUp .9s ease both .2s; }
+    .graph-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.7rem; }
+    .graph-title { font-size:.6rem; letter-spacing:.2em; text-transform:uppercase; color:rgba(168,223,240,.52); }
+    .graph-period { font-size:.56rem; letter-spacing:.1em; color:rgba(168,223,240,.28); }
+    canvas { width:100%; height:160px; display:block; }
+
+    .info-row { display:grid; grid-template-columns:repeat(3,1fr); gap:.85rem; width:min(700px,100%); animation:fadeUp 1s ease both .3s; }
+    .info-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1rem; text-align:center; backdrop-filter:blur(16px); }
+    .info-card .ic-val { font-family:'Unbounded',sans-serif; font-size:1.28rem; font-weight:200; color:var(--eau-pale); }
+    .info-card .ic-lbl { font-size:.54rem; letter-spacing:.17em; text-transform:uppercase; color:rgba(168,223,240,.36); margin-top:.28rem; line-height:1.5; }
+
+    /* NOTICE fichier local */
+    .notice { display:none; background:rgba(192,57,43,.13); border:1px solid rgba(192,57,43,.28); border-radius:12px; padding:.9rem 1.3rem; font-size:.7rem; color:#e07070; text-align:center; width:min(480px,100%); line-height:1.65; animation:fadeUp .7s ease both; }
+    .notice code { background:rgba(255,255,255,.07); padding:.1em .35em; border-radius:4px; font-size:.85em; }
+
+    footer { position:relative; z-index:1; text-align:center; font-size:.55rem; letter-spacing:.14em; color:rgba(168,223,240,.18); padding-bottom:1.5rem; }
+
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-18px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeUp   { from{opacity:0;transform:translateY(18px)}  to{opacity:1;transform:translateY(0)} }
+    @media(max-width:420px){ .info-row{grid-template-columns:1fr 1fr}; .card-main{padding:1.8rem 1.2rem} }
+  </style>
+</head>
+<body>
+<div class="waves">
+  <div class="wave wave-1"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,60 C200,10 400,110 600,60 C800,10 1000,110 1200,60 L1200,120 L0,120 Z" fill="rgba(13,79,110,0.85)"/></svg></div>
+  <div class="wave wave-2"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,80 C150,30 350,120 600,70 C850,20 1050,110 1200,50 L1200,120 L0,120 Z" fill="rgba(26,127,168,0.6)"/></svg></div>
+  <div class="wave wave-3"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,40 C250,100 450,20 700,80 C950,140 1100,30 1200,70 L1200,120 L0,120 Z" fill="rgba(77,184,224,0.4)"/></svg></div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="river-label">Le Rhône · Station de Ternay · V303002001</div>
+    <h1>DÉBIT</h1>
+    <div class="subtitle">Données quasi temps réel · Hub'Eau Hydrométrie · Vigicrues</div>
+  </header>
+
+  <!-- Notice si fichier ouvert en file:// -->
+  <div class="notice" id="notice">
+    ⚠️ Ce fichier est ouvert via <code>file://</code> — les navigateurs bloquent les requêtes réseau dans ce mode.<br>
+    Servez-le localement : <code>python3 -m http.server 8080</code> puis ouvrez <code>http://localhost:8080/rhone-ternay.html</code>
+  </div>
+
+  <div class="card-main">
+    <div class="debit-label">Débit instantané</div>
+    <div class="debit-value" id="debitVal">—</div>
+    <div class="debit-unit">m³ / s</div>
+    <div class="sep"></div>
+    <div class="meta-row">
+      <div class="meta-item">
+        <div class="val" id="hauteurVal">—</div>
+        <div class="lbl">Hauteur (m)</div>
+      </div>
+      <div class="meta-item">
+        <div class="val" id="obsHeure">—</div>
+        <div class="lbl">Dernière obs.</div>
+      </div>
+    </div>
+    <div class="status">
+      <div class="dot spin" id="dot"></div>
+      <span id="statusTxt">Connexion…</span>
+    </div>
+  </div>
+
+  <div class="card-graph">
+    <div class="graph-header">
+      <div class="graph-title">Évolution · 24 heures</div>
+      <div class="graph-period" id="graphPeriod">—</div>
+    </div>
+    <canvas id="gc"></canvas>
+  </div>
+
+  <div class="info-row">
+    <div class="info-card"><div class="ic-val" id="minV">—</div><div class="ic-lbl">Min 24 h<br>m³/s</div></div>
+    <div class="info-card"><div class="ic-val" id="maxV">—</div><div class="ic-lbl">Max 24 h<br>m³/s</div></div>
+    <div class="info-card"><div class="ic-val" id="moyV">—</div><div class="ic-lbl">Moy 24 h<br>m³/s</div></div>
+  </div>
+</div>
+
+<footer>Source · Hub'Eau API Hydrométrie · eaufrance.fr · Mise à jour automatique toutes les 5 min</footer>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+// V303002001 = site CNR (débit Q disponible)
+// V303002002 = station DREAL (hauteur H, Vigicrues)
+const STA_Q = 'V303002001';
+const STA_H = 'V303002002';
+const API   = 'https://hubeau.eaufrance.fr/api/v2/hydrometrie';
+
+let histoData = [];
+
+// ── UTILS ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmtH = d => d ? d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '—';
+const fmtDH= d => d ? d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+
+function setStatus(type, txt) {
+  $('dot').className = 'dot' + (type ? ' '+type : '');
+  $('statusTxt').textContent = txt;
+}
+function flash() {
+  $('debitVal').classList.add('updating');
+  setTimeout(() => $('debitVal').classList.remove('updating'), 380);
+}
+
+// Détecte file://
+if (location.protocol === 'file:') {
+  $('notice').style.display = 'block';
+}
+
+// ── FETCH ───────────────────────────────────────────────────────────────────
+async function hGet(url) {
+  const r = await fetch(url, { mode: 'cors' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function fetchLastQ() {
+  const j = await hGet(`${API}/observations_tr?code_entite=${STA_Q}&grandeur_hydro=Q&size=1&sort=desc`);
+  return (j.data || [])[0] || null;
+}
+
+async function fetchLastH() {
+  const j = await hGet(`${API}/observations_tr?code_entite=${STA_H}&grandeur_hydro=H&size=1&sort=desc`);
+  return (j.data || [])[0] || null;
+}
+
+async function fetchHisto24h() {
+  const fin   = new Date();
+  const debut = new Date(fin - 24*3600*1000);
+  const s = d => encodeURIComponent(d.toISOString().slice(0,19));
+  const j = await hGet(`${API}/observations_tr?code_entite=${STA_Q}&grandeur_hydro=Q&date_debut_obs=${s(debut)}&date_fin_obs=${s(fin)}&size=500&sort=asc`);
+  return (j.data || []).map(d => ({ t: new Date(d.date_obs), v: d.resultat_obs }));
+}
+
+// ── GRAPH ───────────────────────────────────────────────────────────────────
+function drawGraph(data) {
+  const cv = $('gc');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.parentElement.clientWidth - 30;
+  const H = 160;
+  cv.width = W*dpr; cv.height = H*dpr;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  if (!data?.length) return;
+
+  const vals = data.map(d=>d.v), times = data.map(d=>d.t);
+  const minV = Math.min(...vals), maxV = Math.max(...vals), rng = (maxV-minV)||1;
+  const PL=6,PR=6,PT=20,PB=26, gW=W-PL-PR, gH=H-PT-PB;
+  const xOf = i => PL + (i/(data.length-1))*gW;
+  const yOf = v => PT + gH - ((v-minV)/rng)*gH;
+
+  const gr = ctx.createLinearGradient(0,PT,0,PT+gH);
+  gr.addColorStop(0,'rgba(77,184,224,0.4)');
+  gr.addColorStop(1,'rgba(13,79,110,0.02)');
+
+  // Area
+  ctx.beginPath();
+  ctx.moveTo(xOf(0), yOf(vals[0]));
+  for(let i=1;i<data.length;i++){
+    const cx=(xOf(i-1)+xOf(i))/2;
+    ctx.bezierCurveTo(cx,yOf(vals[i-1]),cx,yOf(vals[i]),xOf(i),yOf(vals[i]));
+  }
+  ctx.lineTo(xOf(data.length-1), PT+gH);
+  ctx.lineTo(xOf(0), PT+gH);
+  ctx.closePath();
+  ctx.fillStyle = gr; ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(xOf(0), yOf(vals[0]));
+  for(let i=1;i<data.length;i++){
+    const cx=(xOf(i-1)+xOf(i))/2;
+    ctx.bezierCurveTo(cx,yOf(vals[i-1]),cx,yOf(vals[i]),xOf(i),yOf(vals[i]));
+  }
+  ctx.strokeStyle='#4db8e0'; ctx.lineWidth=2; ctx.stroke();
+
+  // Labels X
+  ctx.fillStyle='rgba(168,223,240,0.38)';
+  ctx.font=`${9}px DM Mono,monospace`; ctx.textAlign='center';
+  [0,.25,.5,.75,1].map(p=>Math.round(p*(data.length-1))).forEach(i=>{
+    ctx.fillText(fmtH(times[i]), xOf(i), H-6);
+  });
+  ctx.textAlign='left';
+  ctx.fillText(Math.round(maxV)+' m³/s', PL, PT-6);
+
+  $('graphPeriod').textContent = `${fmtDH(times[0])} → ${fmtH(times[times.length-1])}`;
+}
+
+function updateStats(data) {
+  if(!data?.length) return;
+  const vals = data.map(d=>d.v);
+  $('minV').textContent = Math.round(Math.min(...vals)).toLocaleString('fr-FR');
+  $('maxV').textContent = Math.round(Math.max(...vals)).toLocaleString('fr-FR');
+  $('moyV').textContent = Math.round(vals.reduce((a,b)=>a+b,0)/vals.length).toLocaleString('fr-FR');
+}
+
+// ── REFRESH ─────────────────────────────────────────────────────────────────
+async function refresh() {
+  setStatus('spin', 'Actualisation…');
+  flash();
+  let ok = false;
+
+  // Débit Q
+  try {
+    const q = await fetchLastQ();
+    if (q) {
+      $('debitVal').textContent = Math.round(q.resultat_obs).toLocaleString('fr-FR');
+      $('obsHeure').textContent = fmtH(new Date(q.date_obs));
+      ok = true;
+    }
+  } catch(e) { console.warn('Q error:', e.message); }
+
+  // Hauteur H
+  try {
+    const h = await fetchLastH();
+    if (h) {
+      // Hub'Eau renvoie les hauteurs en mm → on divise par 1000 pour avoir m
+      const hm = h.resultat_obs / 1000;
+      $('hauteurVal').textContent = hm.toFixed(2);
+    }
+  } catch(e) { console.warn('H error:', e.message); }
+
+  // Historique
+  try {
+    const histo = await fetchHisto24h();
+    if (histo.length > 1) {
+      histoData = histo;
+      drawGraph(histoData);
+      updateStats(histoData);
+    }
+  } catch(e) { console.warn('Histo error:', e.message); }
+
+  if (ok) {
+    setStatus('', `Mis à jour à ${fmtH(new Date())}`);
+  } else {
+    setStatus('err', `Erreur · vérifiez votre connexion · ${fmtH(new Date())}`);
+    if (location.protocol === 'file:') $('notice').style.display = 'block';
+  }
+}
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+refresh();
+setInterval(refresh, 5*60*1000);
+window.addEventListener('resize', () => { if(histoData.length) drawGraph(histoData); });
+</script>
+</body>
+</html>
